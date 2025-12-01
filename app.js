@@ -25,11 +25,10 @@ const Usuario = {
 
 // ========== CONFIGURAR NODEMAILER ==========
 const transporter = nodemailer.createTransport({
-  host: 'sandbox.smtp.mailtrap.io',
-  port: 587,              // o 2525, según te diga Mailtrap
+  service: 'gmail', // o el servicio que uses
   auth: {
-    user: process.env.MAILTRAP_USER,
-    pass: process.env.MAILTRAP_PASS
+    user: process.env.EMAIL_USER,
+    pass: process.env.EMAIL_PASS
   }
 });
 
@@ -119,11 +118,10 @@ app.get('/api/pdf/dashboard', async (req, res) => {
 // ========== RUTA: GENERAR Y ENVIAR PDF POR EMAIL ==========
 app.post('/api/enviar-reporte', async (req, res) => {
   try {
-    // Usuario “fake” usando TU correo
-    const usuario = {
-      nombre: 'Prueba',
-      email: 'johanikaros@gmail.com'   // ← pon aquí tu correo real
-    };
+    const usuario = await Usuario.findById(req.body.usuarioId);
+    if (!usuario) {
+      return res.status(404).json({ error: 'Usuario no encontrado' });
+    }
 
     const doc = new PDFDocument();
     const chunks = [];
@@ -134,7 +132,7 @@ app.post('/api/enviar-reporte', async (req, res) => {
 
       await transporter.sendMail({
         from: `"Mi App" <${process.env.EMAIL_USER}>`,
-        to: usuario.email,                 // se envía a tu correo
+        to: usuario.email,
         subject: 'Tu reporte mensual',
         text: 'Adjunto encontrarás tu reporte',
         attachments: [
@@ -151,18 +149,16 @@ app.post('/api/enviar-reporte', async (req, res) => {
       });
     });
 
-    // Contenido del PDF
     doc.fontSize(20).text('Reporte Mensual');
     doc.moveDown();
     doc.fontSize(14).text(`Hola ${usuario.nombre},`);
-    doc.text('Este es tu reporte del mes de prueba.');
+    doc.text('Este es tu reporte del mes.');
     doc.end();
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: error.message });
   }
 });
-
 
 // ========== LEVANTAR SERVIDOR ==========
 const PORT = process.env.PORT || 3000;
